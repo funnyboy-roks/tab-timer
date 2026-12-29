@@ -19,12 +19,12 @@
     let playing = $state(false);
     let audio: HTMLAudioElement;
 
-    const createAudio = () => {
+    const createAudio = (sound = settings.audio) => {
         if (audio) {
             audio.pause();
             audio.remove();
         }
-        audio = new Audio(`/${settings.audio}.mp3`);
+        audio = new Audio(`/${sound}.mp3`);
         audio.loop = true;
         audio.volume = settings.volume;
     };
@@ -32,10 +32,9 @@
     // Initialize audio
     createAudio();
 
-    // Update audio when sound changes
-    $effect(() => {
-        createAudio();
-    });
+    // Sound changes are handled by preview_sound below; recreating the
+    // audio element in an effect would replace (and silence) the preview
+    // that the change handler just started.
 
     // Update volume when it changes
     $effect(() => {
@@ -51,6 +50,16 @@
             playing = false;
         }
     });
+
+    // Preview the newly chosen sound straight away, so changing the
+    // dropdown does not also require pressing play.
+    const preview_sound = (event: Event) => {
+        const sound = (event.currentTarget as HTMLSelectElement).value as Settings['audio'];
+        settings.audio = sound;
+        createAudio(sound);
+        audio.play();
+        playing = true;
+    };
 
     const toggle_sound = () => {
         if (playing) {
@@ -85,6 +94,7 @@
                     id="sound"
                     class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                     bind:value={settings.audio}
+                    on:change={preview_sound}
                 >
                     {#each sounds as sound}
                         <option value={sound}>
@@ -92,7 +102,7 @@
                         </option>
                     {/each}
                 </select>
-                <Button variant="ghost" size="icon" class="shrink-0 p-2" on:click={toggle_sound}>
+                <Button variant="ghost" size="icon" class="shrink-0 p-2" aria-label={playing ? 'Pause alarm sound preview' : 'Play alarm sound preview'} on:click={toggle_sound}>
                     {#if playing}
                         <PauseIcon class="h-4 w-4" />
                     {:else}
